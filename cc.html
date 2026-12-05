@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11090d">
+  <title>Forever in Bloom — A Bouquet for Two</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+      --ivory: #f7e9df;
+      --muted: #bca8a5;
+      --rose: #ee7184;
+      --gold: #d7b17b;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #10080c;
+      color: var(--ivory);
+    }
+
+    body {
+      background:
+        radial-gradient(ellipse at 50% 49%, rgba(114, 20, 45, 0.2), transparent 38%),
+        radial-gradient(ellipse at 50% 100%, #241016 0, #10080c 58%);
+    }
+
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #scene.dragging { cursor: grabbing; }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(10, 5, 8, 0.34), transparent 24%, transparent 76%, rgba(10, 5, 8, 0.48));
+    }
+
+    header {
+      position: fixed;
+      z-index: 2;
+      top: clamp(24px, 5vh, 52px);
+      left: 50%;
+      width: min(90vw, 600px);
+      text-align: center;
+      pointer-events: none;
+      transform: translateX(-50%);
+    }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      color: var(--gold);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.38em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      color: #fff4eb;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(34px, 5.4vw, 58px);
+      font-weight: 400;
+      letter-spacing: 0.01em;
+      text-shadow: 0 3px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .subtitle {
+      margin: 12px 0 0;
+      color: #c9afb0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(14px, 2vw, 17px);
+      font-style: italic;
+      letter-spacing: 0.04em;
+    }
+
+    .controls {
+      position: fixed;
+      z-index: 3;
+      right: 24px;
+      bottom: 26px;
+      left: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    button {
+      min-height: 42px;
+      padding: 0 18px;
+      border: 1px solid rgba(226, 190, 166, 0.28);
+      border-radius: 999px;
+      background: rgba(31, 15, 21, 0.76);
+      color: var(--ivory);
+      font: inherit;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      backdrop-filter: blur(12px);
+      cursor: pointer;
+      transition: background 180ms ease, border-color 180ms ease, transform 180ms ease;
+    }
+
+    button:hover {
+      border-color: rgba(238, 113, 132, 0.72);
+      background: rgba(91, 24, 43, 0.82);
+      transform: translateY(-2px);
+    }
+
+    .love-button {
+      border-color: rgba(238, 113, 132, 0.55);
+      background: linear-gradient(135deg, #84233c, #5a162b);
+    }
+
+    .love-button span {
+      margin-right: 7px;
+      color: #ffb6b9;
+      font-size: 14px;
+    }
+
+    .hint {
+      position: fixed;
+      z-index: 2;
+      bottom: 82px;
+      left: 50%;
+      color: #aa9494;
+      font-size: 10px;
+      letter-spacing: 0.22em;
+      text-align: center;
+      text-transform: uppercase;
+      white-space: nowrap;
+      pointer-events: none;
+      transform: translateX(-50%);
+    }
+
+    #love-particles {
+      position: fixed;
+      z-index: 4;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .love-particle {
+      position: absolute;
+      bottom: 12%;
+      color: #ff7891;
+      font-size: var(--size);
+      opacity: 0;
+      animation: float-love 2.8s ease-out forwards;
+      filter: drop-shadow(0 0 12px rgba(255, 91, 123, 0.58));
+    }
+
+    @keyframes float-love {
+      0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.6) rotate(-12deg); }
+      15% { opacity: 0.95; }
+      100% { opacity: 0; transform: translate3d(var(--drift), -75vh, 0) scale(1.25) rotate(18deg); }
+    }
+
+    @media (max-width: 560px) {
+      .controls { gap: 8px; bottom: 20px; }
+      button { min-height: 40px; padding: 0 13px; font-size: 10px; }
+      .hint { bottom: 72px; font-size: 9px; letter-spacing: 0.15em; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; }
+      .love-particle { animation-duration: 1.2s; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene" aria-label="A red 3D rose bouquet that you can drag to rotate"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <header>
+    <p class="eyebrow">Forever in bloom</p>
+    <h1>A Bouquet for Two</h1>
+    <p class="subtitle">For the love that keeps choosing each other</p>
+  </header>
+
+  <p class="hint">Drag to turn · a full 360° of love</p>
+  <div class="controls">
+    <button id="rotation-button" type="button" aria-pressed="true">Pause rotation</button>
+    <button id="love-button" class="love-button" type="button"><span aria-hidden="true">♥</span>Send a little love</button>
+  </div>
+  <div id="love-particles" aria-hidden="true"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+
+    const canvas = document.querySelector("#scene");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x10080c);
+
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+    camera.position.set(6.7, 4.3, 10.2);
+    camera.lookAt(0, 2.35, 0);
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
+
+    scene.add(new THREE.AmbientLight(0xffd9cf, 1.25));
+
+    const keyLight = new THREE.DirectionalLight(0xffe6d2, 3.1);
+    keyLight.position.set(-4, 8, 7);
+    scene.add(keyLight);
+
+    const roseLight = new THREE.PointLight(0xff466e, 22, 12);
+    roseLight.position.set(3.2, 4.2, -3);
+    scene.add(roseLight);
+
+    const warmFill = new THREE.PointLight(0xffb77e, 12, 9);
+    warmFill.position.set(-4, 2.4, 3);
+    scene.add(warmFill);
+
+    const bouquet = new THREE.Group();
+    bouquet.scale.setScalar(0.88);
+    scene.add(bouquet);
+
+    const stemMaterial = new THREE.MeshStandardMaterial({
+      color: 0x31543d,
+      roughness: 0.78
+    });
+    const leafMaterial = new THREE.MeshStandardMaterial({
+      color: 0x496d4a,
+      roughness: 0.56,
+      side: THREE.DoubleSide
+    });
+
+    function addStem(start, end, radius = 0.035) {
+      const direction = new THREE.Vector3().subVectors(end, start);
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(radius * 0.72, radius, direction.length(), 10),
+        stemMaterial
+      );
+      stem.position.copy(start).add(end).multiplyScalar(0.5);
+      stem.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0),
+        direction.normalize()
+      );
+      bouquet.add(stem);
+    }
+
+    function addLeaf(position, angle, scale) {
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0);
+      shape.quadraticCurveTo(0.42, 0.36, 0.94, 0.17);
+      shape.quadraticCurveTo(0.63, -0.07, 0, 0);
+      const leaf = new THREE.Mesh(
+        new THREE.ShapeGeometry(shape, 16),
+        leafMaterial
+      );
+      leaf.position.copy(position);
+      leaf.rotation.set(-0.2, angle, 0.38);
+      leaf.scale.setScalar(scale);
+      bouquet.add(leaf);
+    }
+
+    function createPetalGeometry(length, width) {
+      const lengthSegments = 18;
+      const widthSegments = 10;
+      const positions = [];
+      const indices = [];
+
+      for (let row = 0; row <= lengthSegments; row += 1) {
+        const t = row / lengthSegments;
+        const halfWidth = width * Math.pow(
+          Math.sin(Math.PI * (0.08 + t * 0.84)),
+          0.72
+        );
+        for (let column = 0; column <= widthSegments; column += 1) {
+          const across = (column / widthSegments) * 2 - 1;
+          const cup = Math.sin(Math.PI * t);
+          positions.push(
+            across * halfWidth,
+            t * length,
+            0.065 * cup + 0.055 * across * across * cup + 0.045 * t * t
+          );
+        }
+      }
+
+      for (let row = 0; row < lengthSegments; row += 1) {
+        for (let column = 0; column < widthSegments; column += 1) {
+          const a = row * (widthSegments + 1) + column;
+          const b = a + widthSegments + 1;
+          indices.push(a, a + 1, b, a + 1, b + 1, b);
+        }
+      }
+
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(positions, 3)
+      );
+      geometry.setIndex(indices);
+      geometry.computeVertexNormals();
+      return geometry;
+    }
+
+    function addRose(position, color, size, seed) {
+      const flower = new THREE.Group();
+      flower.position.copy(position);
+      bouquet.add(flower);
+
+      const layers = [
+        { count: 11, length: 0.78, width: 0.19, z: 0, lightness: 0.025 },
+        { count: 9, length: 0.63, width: 0.18, z: 0.045, lightness: 0 },
+        { count: 7, length: 0.47, width: 0.16, z: 0.09, lightness: -0.035 },
+        { count: 5, length: 0.32, width: 0.13, z: 0.13, lightness: -0.07 }
+      ];
+
+      layers.forEach((layer, layerIndex) => {
+        const petalTone = new THREE.Color(color);
+        petalTone.offsetHSL(0, 0.035, layer.lightness);
+        const material = new THREE.MeshStandardMaterial({
+          color: petalTone,
+          roughness: 0.58,
+          side: THREE.DoubleSide
+        });
+        const geometry = createPetalGeometry(
+          layer.length * size,
+          layer.width * size
+        );
+
+        for (let i = 0; i < layer.count; i += 1) {
+          const petal = new THREE.Mesh(geometry, material);
+          petal.rotation.z =
+            (i / layer.count) * Math.PI * 2 +
+            (layerIndex % 2) * Math.PI / layer.count +
+            seed * 0.17;
+          petal.position.z = layer.z * size;
+          flower.add(petal);
+        }
+      });
+
+      const roseBud = new THREE.Mesh(
+        new THREE.SphereGeometry(0.12 * size, 20, 14),
+        new THREE.MeshStandardMaterial({
+          color: new THREE.Color(color).multiplyScalar(0.72),
+          roughness: 0.5
+        })
+      );
+      roseBud.position.set(0, 0, 0.17 * size);
+      roseBud.scale.set(1, 1, 0.72);
+      flower.add(roseBud);
+    }
+
+    const roses = [
+      { x: -0.73, y: 3.32, z: 0.16, color: 0xd52649, size: 0.76 },
+      { x: -0.39, y: 3.72, z: -0.24, color: 0xf04460, size: 0.73 },
+      { x: 0.04, y: 3.91, z: 0.02, color: 0xb90e36, size: 0.84 },
+      { x: 0.5, y: 3.65, z: -0.19, color: 0xe53655, size: 0.77 },
+      { x: 0.78, y: 3.27, z: 0.13, color: 0xc41c43, size: 0.75 }
+    ];
+
+    roses.forEach((rose, index) => {
+      const top = new THREE.Vector3(rose.x, rose.y, rose.z);
+      const base = new THREE.Vector3(rose.x * 0.13, 0.25, rose.z * 0.15);
+      addStem(base, top, index === 2 ? 0.042 : 0.034);
+      addLeaf(
+        new THREE.Vector3(base.x - 0.04, 1.7 + (index % 2) * 0.25, base.z),
+        index * 1.45 + 0.4,
+        0.66
+      );
+      addLeaf(
+        new THREE.Vector3(base.x + 0.03, 2.05 + (index % 3) * 0.13, base.z),
+        index * 1.55 + 2.8,
+        0.53
+      );
+      addRose(top, rose.color, rose.size, index);
+    });
+
+    const wrap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.98, 0.25, 1.58, 9, 1, true),
+      new THREE.MeshStandardMaterial({
+        color: 0x65182d,
+        roughness: 0.7,
+        side: THREE.DoubleSide,
+        flatShading: true
+      })
+    );
+    wrap.position.y = 1.43;
+    wrap.rotation.y = Math.PI / 9;
+    bouquet.add(wrap);
+
+    const wrapFold = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.91, 0.19, 1.48, 7, 1, true),
+      new THREE.MeshStandardMaterial({
+        color: 0x8c263c,
+        roughness: 0.72,
+        side: THREE.DoubleSide,
+        flatShading: true
+      })
+    );
+    wrapFold.position.set(-0.04, 1.45, 0.025);
+    wrapFold.rotation.y = -0.14;
+    bouquet.add(wrapFold);
+
+    const ribbonMaterial = new THREE.MeshStandardMaterial({
+      color: 0xd04d61,
+      roughness: 0.34,
+      metalness: 0.12
+    });
+    const ribbon = new THREE.Mesh(
+      new THREE.TorusGeometry(0.48, 0.045, 10, 56),
+      ribbonMaterial
+    );
+    ribbon.rotation.x = Math.PI / 2;
+    ribbon.position.y = 1.13;
+    bouquet.add(ribbon);
+
+    [-1, 1].forEach((side) => {
+      const loop = new THREE.Mesh(
+        new THREE.TorusGeometry(0.16, 0.035, 8, 28),
+        new THREE.MeshStandardMaterial({
+          color: 0xec7481,
+          roughness: 0.34
+        })
+      );
+      loop.position.set(side * 0.16, 1.24, 0.54);
+      loop.rotation.z = side * -0.48;
+      loop.scale.set(1.2, 0.7, 0.75);
+      bouquet.add(loop);
+    });
+
+    const bowKnot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.085, 16, 12),
+      ribbonMaterial
+    );
+    bowKnot.position.set(0, 1.21, 0.59);
+    bowKnot.scale.set(1, 0.8, 0.7);
+    bouquet.add(bowKnot);
+
+    function addRibbonTail(points, rotation) {
+      const shape = new THREE.Shape();
+      shape.moveTo(points[0][0], points[0][1]);
+      points.slice(1).forEach(([x, y]) => shape.lineTo(x, y));
+      shape.closePath();
+      const tail = new THREE.Mesh(
+        new THREE.ShapeGeometry(shape),
+        ribbonMaterial
+      );
+      tail.position.set(0, 1.09, 0.51);
+      tail.rotation.z = rotation;
+      bouquet.add(tail);
+    }
+
+    addRibbonTail(
+      [[-0.03, 0], [-0.27, -0.48], [-0.16, -0.43], [-0.08, -0.53], [0.02, -0.02]],
+      -0.12
+    );
+    addRibbonTail(
+      [[0.03, 0], [0.27, -0.48], [0.16, -0.43], [0.08, -0.53], [-0.02, -0.02]],
+      0.12
+    );
+
+    const heartShape = new THREE.Shape();
+    heartShape.moveTo(0, -0.12);
+    heartShape.bezierCurveTo(-0.08, -0.02, -0.25, 0.08, -0.22, 0.2);
+    heartShape.bezierCurveTo(-0.19, 0.34, -0.04, 0.32, 0, 0.22);
+    heartShape.bezierCurveTo(0.04, 0.32, 0.19, 0.34, 0.22, 0.2);
+    heartShape.bezierCurveTo(0.25, 0.08, 0.08, -0.02, 0, -0.12);
+    const heart = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(heartShape, {
+        depth: 0.035,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        steps: 1,
+        bevelSize: 0.012,
+        bevelThickness: 0.012
+      }),
+      new THREE.MeshStandardMaterial({
+        color: 0xd8b37e,
+        metalness: 0.52,
+        roughness: 0.3
+      })
+    );
+    heart.position.set(0, 1.46, 0.53);
+    heart.scale.setScalar(0.55);
+    bouquet.add(heart);
+
+    const rotationButton = document.querySelector("#rotation-button");
+    let isRotating = true;
+    let isDragging = false;
+    let previousPointerX = 0;
+    let lastFrameTime = 0;
+
+    rotationButton.addEventListener("click", () => {
+      isRotating = !isRotating;
+      rotationButton.textContent = isRotating ? "Pause rotation" : "Resume rotation";
+      rotationButton.setAttribute("aria-pressed", String(isRotating));
+    });
+
+    canvas.addEventListener("pointerdown", (event) => {
+      isDragging = true;
+      previousPointerX = event.clientX;
+      canvas.classList.add("dragging");
+      canvas.setPointerCapture(event.pointerId);
+    });
+
+    canvas.addEventListener("pointermove", (event) => {
+      if (!isDragging) return;
+      const deltaX = event.clientX - previousPointerX;
+      bouquet.rotation.y += deltaX * 0.008;
+      previousPointerX = event.clientX;
+    });
+
+    function stopDragging() {
+      isDragging = false;
+      canvas.classList.remove("dragging");
+    }
+    canvas.addEventListener("pointerup", stopDragging);
+    canvas.addEventListener("pointercancel", stopDragging);
+    canvas.addEventListener("lostpointercapture", stopDragging);
+
+    document.querySelector("#love-button").addEventListener("click", () => {
+      const container = document.querySelector("#love-particles");
+      for (let i = 0; i < 16; i += 1) {
+        const particle = document.createElement("span");
+        particle.className = "love-particle";
+        particle.textContent = i % 3 === 0 ? "♥" : "♡";
+        particle.style.left = `${35 + Math.random() * 30}%`;
+        particle.style.setProperty("--size", `${14 + Math.random() * 20}px`);
+        particle.style.setProperty("--drift", `${(Math.random() - 0.5) * 260}px`);
+        particle.style.animationDelay = `${Math.random() * 0.7}s`;
+        container.appendChild(particle);
+        particle.addEventListener("animationend", () => particle.remove());
+      }
+    });
+
+    function resize() {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+
+    function animate(time) {
+      requestAnimationFrame(animate);
+      const delta = lastFrameTime ? Math.min((time - lastFrameTime) / 1000, 0.05) : 0;
+      lastFrameTime = time;
+      if (isRotating && !isDragging) {
+        bouquet.rotation.y += delta * (Math.PI * 2 / 28);
+      }
+      bouquet.position.y = Math.sin(time * 0.0007) * 0.025;
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
